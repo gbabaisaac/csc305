@@ -32,6 +32,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
   String _expression = '';
   String _display = '0';
   bool _hasResult = false;
+  num? _lastResult;
 
   void _press(String value) {
     setState(() {
@@ -39,12 +40,18 @@ class _CalculatorPageState extends State<CalculatorPage> {
         _expression = '';
         _display = '0';
         _hasResult = false;
+        _lastResult = null;
       } else if (value == '=') {
         _evaluate();
+      } else if (value == 'x²') {
+        _square();
       } else {
         if (_hasResult) {
-          _expression = '';
+          _expression = '+-*/'.contains(value) && _lastResult != null
+              ? _lastResult.toString()
+              : '';
           _hasResult = false;
+          _lastResult = null;
         }
         if (_expression.length >= 100) {
           _display = 'Error';
@@ -64,6 +71,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
     if (isIncomplete) {
       _display = 'Error';
       _hasResult = true;
+      _lastResult = null;
       return;
     }
 
@@ -78,10 +86,50 @@ class _CalculatorPageState extends State<CalculatorPage> {
           : result.toString();
       _display = '$_expression = $formattedResult';
       _hasResult = true;
+      _lastResult = result;
     } catch (_) {
       _display = 'Error';
       _hasResult = true;
+      _lastResult = null;
     }
+  }
+
+  void _square() {
+    num? value = _hasResult ? _lastResult : null;
+
+    if (value == null && _expression.isNotEmpty) {
+      try {
+        final expression = Expression.parse(_expression);
+        final result = const ExpressionEvaluator().eval(expression, {});
+        if (result is num && result.isFinite) {
+          value = result;
+        }
+      } catch (_) {
+        value = null;
+      }
+    }
+
+    if (value == null) {
+      _display = 'Error';
+      _hasResult = true;
+      _lastResult = null;
+      return;
+    }
+
+    final squared = value * value;
+    if (!squared.isFinite) {
+      _display = 'Error';
+      _hasResult = true;
+      _lastResult = null;
+      return;
+    }
+    final formattedResult = squared % 1 == 0
+        ? squared.toInt().toString()
+        : squared.toString();
+    _expression = formattedResult;
+    _display = formattedResult;
+    _hasResult = true;
+    _lastResult = squared;
   }
 
   @override
@@ -144,11 +192,12 @@ class _CalculatorPageState extends State<CalculatorPage> {
                       '0',
                       '=',
                       '+',
+                      'x²',
                     ])
                       CalculatorButton(
                         label: label,
                         onPressed: () => _press(label),
-                        isOperator: '+-*/='.contains(label),
+                        isOperator: '+-*/=x²'.contains(label),
                         isClear: label == 'C',
                       ),
                   ],
